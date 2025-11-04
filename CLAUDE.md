@@ -11,6 +11,43 @@ This is a Flutter application named `record_log_app`. It's a cross-platform proj
 - **Flutter SDK**: Dart SDK ^3.9.2
 - **Platforms**: Android, iOS, Web, Linux, macOS, Windows
 - **Linting**: Uses `flutter_lints` package (^5.0.0) with rules defined in `analysis_options.yaml`
+- **Recommended IDE**: Android Studio (Google's official IDE for Flutter)
+- **State Management**: Riverpod (recommended for scalability and clean code)
+
+### Android Studio Setup
+
+Android Studio is the official recommended IDE for Flutter development. It provides:
+- Comprehensive Flutter and Dart plugin support
+- Advanced debugging tools
+- Built-in Android emulator
+- Visual layout editor
+- Hot reload and hot restart
+- Performance profiling tools
+
+Install the Flutter and Dart plugins from Android Studio's plugin marketplace (Settings → Plugins).
+
+### Riverpod Setup
+
+Riverpod is the recommended state management solution for this project. To add Riverpod:
+
+```bash
+# Add dependencies to pubspec.yaml
+flutter pub add flutter_riverpod
+flutter pub add riverpod_annotation
+flutter pub add dev:riverpod_generator
+flutter pub add dev:build_runner
+flutter pub add dev:custom_lint
+flutter pub add dev:riverpod_lint
+
+# Run code generation (when using generated providers)
+dart run build_runner watch --delete-conflicting-outputs
+```
+
+Key Riverpod concepts:
+- **Providers**: Define pieces of state or logic that can be accessed anywhere
+- **ConsumerWidget**: Widgets that can read providers
+- **Ref**: Reference object used to interact with providers
+- **ProviderScope**: Root widget that enables Riverpod (wrap MaterialApp)
 
 ## Common Commands
 
@@ -124,9 +161,67 @@ The current application follows standard Flutter architecture:
 - **MyHomePage**: Stateful widget demonstrating state management with a counter
 - **State Management**: Currently uses basic `setState()` for local state
 
-When expanding this app, consider organizing code into:
-- `lib/models/` - Data models
-- `lib/screens/` or `lib/pages/` - Screen/page widgets
-- `lib/widgets/` - Reusable widget components
-- `lib/services/` - Business logic and API services
-- `lib/utils/` - Helper functions and utilities
+### Recommended Project Structure with Riverpod
+
+When expanding this app with Riverpod, organize code as follows:
+
+```
+lib/
+├── main.dart                    # App entry point with ProviderScope
+├── models/                      # Data models and entities
+│   └── *.dart
+├── providers/                   # Riverpod providers
+│   ├── *.dart                  # Provider definitions
+│   └── *.g.dart                # Generated provider code
+├── features/                    # Feature-based organization
+│   └── feature_name/
+│       ├── presentation/       # UI layer (screens, widgets)
+│       ├── domain/            # Business logic
+│       └── data/              # Data sources and repositories
+├── shared/                      # Shared utilities and widgets
+│   ├── widgets/               # Reusable widgets
+│   └── utils/                 # Helper functions
+└── services/                    # External services (API, storage, etc.)
+```
+
+### Riverpod Best Practices
+
+1. **Wrap app with ProviderScope** in `main.dart`:
+```dart
+void main() {
+  runApp(
+    ProviderScope(
+      child: MyApp(),
+    ),
+  );
+}
+```
+
+2. **Use ConsumerWidget** instead of StatelessWidget when reading providers:
+```dart
+class MyWidget extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final value = ref.watch(myProvider);
+    return Text('$value');
+  }
+}
+```
+
+3. **Use code generation** with `@riverpod` annotation for type safety:
+```dart
+@riverpod
+class Counter extends _$Counter {
+  @override
+  int build() => 0;
+
+  void increment() => state++;
+}
+```
+
+4. **Separate providers by concern**:
+- State providers in `lib/providers/`
+- Repository providers in respective feature folders
+- Service providers in `lib/services/`
+
+5. **Use ref.read() for one-time reads** (e.g., in callbacks) and **ref.watch() for reactive updates**

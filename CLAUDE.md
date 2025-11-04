@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is a Flutter application named `record_log_app`. It's a cross-platform project supporting Android, iOS, web, Linux, macOS, and Windows. Currently, the project is at its initial template stage with a basic counter demo app.
+This is a Flutter application named `record_log_app`. It's a cross-platform project supporting Android, iOS, web, Linux, macOS, and Windows. The project follows **Feature-First + Clean Architecture (MVVM)** pattern with Riverpod 3.0 for state management and dependency injection.
 
 ## Development Environment
 
@@ -139,89 +139,224 @@ flutter doctor
 flutter doctor -v
 ```
 
+### Code Generation
+```bash
+# Watch mode (automatically regenerates on file changes)
+dart run build_runner watch --delete-conflicting-outputs
+
+# One-time generation
+dart run build_runner build --delete-conflicting-outputs
+```
+
 ## Project Structure
-
-- `lib/` - Main Dart source code
-  - `main.dart` - Application entry point, contains MyApp and MyHomePage widgets
-- `test/` - Test files
-  - `widget_test.dart` - Widget tests for the main app
-- `android/` - Android-specific native code and configuration
-- `ios/` - iOS-specific native code and configuration
-- `web/` - Web-specific files
-- `linux/` - Linux-specific native code
-- `macos/` - macOS-specific native code
-- `windows/` - Windows-specific native code
-- `pubspec.yaml` - Project dependencies and metadata
-- `analysis_options.yaml` - Dart analyzer and linter configuration
-
-## Architecture Notes
-
-The current application follows standard Flutter architecture:
-- **MyApp**: Root widget that sets up MaterialApp with theme configuration
-- **MyHomePage**: Stateful widget demonstrating state management with a counter
-- **State Management**: Currently uses basic `setState()` for local state
-
-### Recommended Project Structure with Riverpod
-
-When expanding this app with Riverpod, organize code as follows:
 
 ```
 lib/
 ├── main.dart                    # App entry point with ProviderScope
-├── models/                      # Data models and entities
-│   └── *.dart
-├── providers/                   # Riverpod providers
-│   ├── *.dart                  # Provider definitions
-│   └── *.g.dart                # Generated provider code
-├── features/                    # Feature-based organization
-│   └── feature_name/
-│       ├── presentation/       # UI layer (screens, widgets)
-│       ├── domain/            # Business logic
-│       └── data/              # Data sources and repositories
-├── shared/                      # Shared utilities and widgets
-│   ├── widgets/               # Reusable widgets
-│   └── utils/                 # Helper functions
-└── services/                    # External services (API, storage, etc.)
+├── core/                        # Core/shared application code
+│   ├── constants/              # App-wide constants
+│   │   └── app_constants.dart
+│   ├── theme/                  # App theme configuration
+│   │   └── app_theme.dart
+│   ├── errors/                 # Error handling
+│   └── utils/                  # Utility functions
+├── features/                    # Feature modules (Feature-First)
+│   └── counter/                # Example: Counter feature
+│       ├── data/               # Data layer
+│       │   ├── models/        # DTOs with JSON serialization
+│       │   ├── repositories/  # Repository implementations
+│       │   └── datasources/   # Data sources (API, local DB)
+│       ├── domain/             # Domain/Business logic layer
+│       │   ├── entities/      # Business entities
+│       │   ├── repositories/  # Repository interfaces
+│       │   └── usecases/      # Use cases (business operations)
+│       └── presentation/       # Presentation layer (MVVM)
+│           ├── pages/         # Pages/Screens (View)
+│           ├── widgets/       # Reusable UI components
+│           └── providers/     # ViewModels (Riverpod)
+└── shared/                     # Shared across features
+    ├── widgets/               # Reusable widgets
+    └── extensions/            # Extension methods
+
+test/                           # Test files
+android/                        # Android platform code
+ios/                            # iOS platform code
+web/                            # Web platform code
+linux/                          # Linux platform code
+macos/                          # macOS platform code
+windows/                        # Windows platform code
+pubspec.yaml                    # Dependencies
+analysis_options.yaml           # Linter configuration
 ```
 
-### Riverpod Best Practices
+## Architecture: Feature-First + Clean Architecture (MVVM)
 
-1. **Wrap app with ProviderScope** in `main.dart`:
+This project follows a **Feature-First** approach combined with **Clean Architecture** principles and **MVVM** pattern.
+
+### Clean Architecture Layers
+
+Each feature is organized into three layers:
+
+#### 1. Domain Layer (Business Logic)
+The innermost layer, containing business logic and entities. **No dependencies on other layers.**
+
+- **Entities**: Pure Dart classes representing business models (using Freezed)
+- **Repositories (Abstract)**: Interfaces defining data operations
+- **Use Cases**: Single-responsibility classes for business operations
+
+Example:
 ```dart
-void main() {
-  runApp(
-    ProviderScope(
-      child: MyApp(),
-    ),
-  );
+// domain/entities/counter_entity.dart
+@freezed
+class CounterEntity with _$CounterEntity {
+  const factory CounterEntity({required int value}) = _CounterEntity;
+}
+
+// domain/repositories/counter_repository.dart
+abstract class CounterRepository {
+  Future<CounterEntity> getCounter();
+  Future<CounterEntity> increment();
+}
+
+// domain/usecases/increment_counter_usecase.dart
+class IncrementCounterUseCase {
+  final CounterRepository _repository;
+  IncrementCounterUseCase(this._repository);
+
+  Future<CounterEntity> call() => _repository.increment();
 }
 ```
 
-2. **Use ConsumerWidget** instead of StatelessWidget when reading providers:
+#### 2. Data Layer (Data Access)
+Implements data operations defined in the domain layer.
+
+- **Models**: DTOs with JSON serialization (using Freezed + json_serializable)
+- **Repositories (Implementation)**: Concrete implementations of domain repositories
+- **Data Sources**: Handle actual data fetching (API, local storage, etc.)
+
+Example:
 ```dart
-class MyWidget extends ConsumerWidget {
+// data/models/counter_model.dart
+@freezed
+class CounterModel with _$CounterModel {
+  const factory CounterModel({required int value}) = _CounterModel;
+  factory CounterModel.fromJson(Map<String, dynamic> json) => _$CounterModelFromJson(json);
+
+  CounterEntity toEntity() => CounterEntity(value: value);
+}
+
+// data/datasources/counter_local_datasource.dart
+class CounterLocalDataSourceImpl {
+  Future<CounterModel> getCounter();
+  Future<CounterModel> saveCounter(CounterModel counter);
+}
+
+// data/repositories/counter_repository_impl.dart
+class CounterRepositoryImpl implements CounterRepository {
+  final CounterLocalDataSource _dataSource;
+  // Implements domain repository interface
+}
+```
+
+#### 3. Presentation Layer (UI + MVVM)
+Handles UI and user interactions using the MVVM pattern.
+
+- **Pages**: Screen widgets (View in MVVM)
+- **Widgets**: Reusable UI components
+- **Providers**: ViewModels managing UI state (using Riverpod)
+
+Example:
+```dart
+// presentation/providers/counter_providers.dart
+@riverpod
+class CounterViewModel extends _$CounterViewModel {
+  @override
+  Future<CounterEntity> build() async {
+    final getCounterUseCase = ref.read(getCounterUseCaseProvider);
+    return await getCounterUseCase();
+  }
+
+  Future<void> increment() async {
+    state = const AsyncLoading();
+    final incrementUseCase = ref.read(incrementCounterUseCaseProvider);
+    state = await AsyncValue.guard(() async {
+      return await incrementUseCase();
+    });
+  }
+}
+
+// presentation/pages/counter_page.dart
+class CounterPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final value = ref.watch(myProvider);
-    return Text('$value');
+    final counterState = ref.watch(counterViewModelProvider);
+    return counterState.when(
+      data: (counter) => CounterDisplay(value: counter.value),
+      loading: () => CircularProgressIndicator(),
+      error: (error, stack) => ErrorWidget(error),
+    );
   }
 }
 ```
 
-3. **Use code generation** with `@riverpod` annotation for type safety:
-```dart
-@riverpod
-class Counter extends _$Counter {
-  @override
-  int build() => 0;
+### Dependency Flow
 
-  void increment() => state++;
+```
+Presentation Layer (UI/ViewModel)
+        ↓ depends on
+    Domain Layer (Use Cases/Entities)
+        ↓ depends on (interfaces only)
+    Data Layer (Repositories/Data Sources)
+```
+
+**Key Principle**: Dependencies point inward. The domain layer has no dependencies on other layers.
+
+### Dependency Injection with Riverpod
+
+All dependencies are managed through Riverpod providers:
+
+```dart
+// Providers for DI
+@Riverpod(keepAlive: true)
+CounterLocalDataSource counterLocalDataSource(Ref ref) { }
+
+@Riverpod(keepAlive: true)
+CounterRepository counterRepository(Ref ref) {
+  final dataSource = ref.watch(counterLocalDataSourceProvider);
+  return CounterRepositoryImpl(dataSource);
+}
+
+@riverpod
+IncrementCounterUseCase incrementCounterUseCase(Ref ref) {
+  final repository = ref.watch(counterRepositoryProvider);
+  return IncrementCounterUseCase(repository);
 }
 ```
 
-4. **Separate providers by concern**:
-- State providers in `lib/providers/`
-- Repository providers in respective feature folders
-- Service providers in `lib/services/`
+### Adding a New Feature
 
-5. **Use ref.read() for one-time reads** (e.g., in callbacks) and **ref.watch() for reactive updates**
+1. Create feature directory structure:
+```bash
+mkdir -p lib/features/new_feature/{data/{models,repositories,datasources},domain/{entities,repositories,usecases},presentation/{pages,widgets,providers}}
+```
+
+2. Implement layers in order:
+   - **Domain first**: Entities → Repository interfaces → Use cases
+   - **Data second**: Models → Data sources → Repository implementations
+   - **Presentation last**: Providers (ViewModels) → Widgets → Pages
+
+3. Wire dependencies in providers file
+
+4. Run code generation:
+```bash
+dart run build_runner build --delete-conflicting-outputs
+```
+
+### Best Practices
+
+- **Use Freezed** for all data classes (entities and models)
+- **One use case = one business operation**
+- **ViewModels** handle all UI logic and state
+- **Pages/Widgets** are kept as simple as possible (just UI)
+- **Repository interfaces** in domain, implementations in data
+- **Test each layer independently** (unit tests for domain/data, widget tests for presentation)

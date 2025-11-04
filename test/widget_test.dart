@@ -7,13 +7,28 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:record_log_app/main.dart';
 
 void main() {
   testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+    // Initialize SharedPreferences for testing
+    SharedPreferences.setMockInitialValues({});
+
+    // Build our app with ProviderScope and trigger a frame.
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MyApp(),
+      ),
+    );
+
+    // Wait for initial build
+    await tester.pump();
+
+    // Wait for async operations to complete
+    await tester.pump(const Duration(seconds: 1));
 
     // Verify that our counter starts at 0.
     expect(find.text('0'), findsOneWidget);
@@ -22,6 +37,9 @@ void main() {
     // Tap the '+' icon and trigger a frame.
     await tester.tap(find.byIcon(Icons.add));
     await tester.pump();
+
+    // Wait for state update
+    await tester.pump(const Duration(seconds: 1));
 
     // Verify that our counter has incremented.
     expect(find.text('0'), findsNothing);
